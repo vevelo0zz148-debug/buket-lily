@@ -3,360 +3,427 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Buket Lily — Kartala Artajun</title>
+  <title>Kartala Artajun</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@300;400&display=swap" rel="stylesheet">
   <style>
     * {
-      box-sizing: border-box;
       margin: 0;
       padding: 0;
+      box-sizing: border-box;
     }
 
-    body {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at top, #fffaf4 0%, #f4ece1 65%, #eadcc9 100%);
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      color: #4a2e16;
-      padding: 24px 16px;
-      overflow-x: hidden;
-    }
-
-    .card {
+    html, body {
       width: 100%;
-      max-width: 440px;
-      background: rgba(255, 253, 249, 0.78);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(182, 145, 102, 0.25);
-      border-radius: 28px;
-      padding: 24px 20px 28px;
-      box-shadow: 0 20px 50px rgba(92, 62, 33, 0.12);
-      text-align: center;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #191326 0%, #0b0812 58%, #040308 100%);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: #fff;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     canvas {
-      width: 100%;
-      height: auto;
       display: block;
-      margin: 0 auto;
-      border-radius: 20px;
+      width: 100%;
+      height: 100%;
     }
 
     .caption {
-      margin-top: 14px;
-      font-size: 13px;
-      color: #7c5838;
-      letter-spacing: 0.3px;
+      position: fixed;
+      bottom: clamp(28px, 6vh, 54px);
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+      z-index: 10;
+      width: 90%;
+      max-width: 520px;
+      opacity: 0;
+      animation: fadeUp 2.2s cubic-bezier(0.22, 1, 0.36, 1) 1.8s forwards;
+    }
+
+    .subtitle {
+      font-size: 0.72rem;
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: rgba(244, 214, 226, 0.55);
+      margin-bottom: 8px;
+      font-weight: 300;
+    }
+
+    .title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(2rem, 5.5vw, 3.1rem);
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: #fff6f9;
+      text-shadow:
+        0 0 18px rgba(255, 192, 218, 0.55),
+        0 0 42px rgba(235, 140, 185, 0.3);
+    }
+
+    .line {
+      width: 64px;
+      height: 1px;
+      margin: 12px auto 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 205, 225, 0.65), transparent);
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 16px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <canvas id="bouquetCanvas" width="760" height="880"></canvas>
-    <p class="caption">For someone special ✨</p>
+  <canvas id="scene"></canvas>
+
+  <div class="caption">
+    <div class="subtitle">For You</div>
+    <h1 class="title">Kartala Artajun</h1>
+    <div class="line"></div>
   </div>
 
   <script>
-    const NAMA_TULISAN = "Kartala Artajun";
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
 
-    const canvas = document.getElementById("bouquetCanvas");
-    const ctx = canvas.getContext("2d");
+    let w = canvas.width = window.innerWidth;
+    let h = canvas.height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    let startTime = null;
+    function resize() {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
 
-    function easeOutCubic(x) {
-      return 1 - Math.pow(1 - x, 3);
+    const startTime = performance.now();
+
+    // Partikel kunang-kunang & kelopak cahaya
+    const particles = Array.from({ length: 55 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: Math.random() * 2.1 + 0.6,
+      vx: (Math.random() - 0.5) * 0.28,
+      vy: -Math.random() * 0.35 - 0.1,
+      phase: Math.random() * Math.PI * 2,
+      hue: Math.random() > 0.4 ? 335 : 42
+    }));
+
+    // Percikan interaktif saat layar disentuh/diklik
+    const bursts = [];
+    window.addEventListener('pointerdown', (e) => {
+      for (let i = 0; i < 16; i++) {
+        const angle = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+        const speed = Math.random() * 1.8 + 0.6;
+        bursts.push({
+          x: e.clientX,
+          y: e.clientY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          r: Math.random() * 2.2 + 1
+        });
+      }
+    });
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 3);
     }
 
-    function clamp01(val) {
-      return Math.max(0, Math.min(1, val));
-    }
-
-    function drawBackgroundGlow() {
-      const grad = ctx.createRadialGradient(380, 320, 40, 380, 360, 420);
-      grad.addColorStop(0, "rgba(255, 248, 238, 0.95)");
-      grad.addColorStop(0.6, "rgba(247, 224, 230, 0.28)");
-      grad.addColorStop(1, "rgba(244, 236, 225, 0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-
-    function drawLeaf(x, y, angleDeg, length, width, color1, color2, progress) {
-      if (progress <= 0) return;
-      const s = easeOutCubic(progress);
+    // Menggambar satu kelopak lily dengan kurva halus & gradasi bercahaya
+    function drawLilyPetal(length, width, angle, tint, glowStrength) {
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate((angleDeg * Math.PI) / 180);
-      ctx.scale(s, s);
+      ctx.rotate(angle);
 
-      const grad = ctx.createLinearGradient(0, 0, length, 0);
-      grad.addColorStop(0, color1);
-      grad.addColorStop(1, color2);
+      ctx.shadowColor = tint === 'pink'
+        ? `rgba(255, 145, 195, ${0.45 * glowStrength})`
+        : `rgba(245, 225, 255, ${0.42 * glowStrength})`;
+      ctx.shadowBlur = 22;
 
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(length * 0.35, -width, length * 0.75, -width * 0.65, length, 0);
-      ctx.bezierCurveTo(length * 0.75, width * 0.65, length * 0.35, width, 0, 0);
-      ctx.closePath();
-
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.strokeStyle = "rgba(44, 74, 34, 0.35)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(length * 0.88, 0);
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    function drawPetal(x, y, angleDeg, length, width, fillTop, fillBottom, borderCol) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate((angleDeg * Math.PI) / 180);
-
-      const grad = ctx.createLinearGradient(0, 0, length, 0);
-      grad.addColorStop(0, fillBottom);
-      grad.addColorStop(0.45, fillTop);
-      grad.addColorStop(1, fillTop);
-
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(length * 0.28, -width * 1.15, length * 0.72, -width * 0.72, length, 0);
-      ctx.bezierCurveTo(length * 0.72, width * 0.72, length * 0.28, width * 1.15, 0, 0);
-      ctx.closePath();
-
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.strokeStyle = borderCol;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-
-      // Garis tengah kelopak halus
-      ctx.strokeStyle = "rgba(185, 165, 140, 0.35)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(length * 0.08, 0);
-      ctx.quadraticCurveTo(length * 0.5, -width * 0.08, length * 0.86, 0);
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    function drawLily(x, y, scale, baseAngle, mainColor, accentColor, edgeColor, progress, swayTime) {
-      if (progress <= 0) return;
-      const p = easeOutCubic(progress);
-      const sway = Math.sin(swayTime * 1.4 + x * 0.01) * 2.2;
-
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(((baseAngle + sway) * Math.PI) / 180);
-      ctx.scale(scale * p, scale * p);
-
-      const petalAngles = [-68, 68, -36, 36, -12, 12];
-      const petalLengths = [128, 128, 142, 142, 150, 150];
-      const petalWidths = [44, 44, 48, 48, 50, 50];
-
-      for (let i = 0; i < 6; i++) {
-        drawPetal(
-          0,
-          0,
-          petalAngles[i],
-          petalLengths[i],
-          petalWidths[i],
-          mainColor,
-          accentColor,
-          edgeColor
-        );
+      const grad = ctx.createLinearGradient(0, 0, 0, -length);
+      if (tint === 'pink') {
+        grad.addColorStop(0, 'rgba(130, 175, 120, 0.92)');
+        grad.addColorStop(0.22, 'rgba(242, 165, 200, 0.94)');
+        grad.addColorStop(0.68, 'rgba(255, 212, 232, 0.96)');
+        grad.addColorStop(1, 'rgba(255, 248, 252, 0.98)');
+      } else {
+        grad.addColorStop(0, 'rgba(145, 190, 130, 0.92)');
+        grad.addColorStop(0.2, 'rgba(235, 222, 238, 0.94)');
+        grad.addColorStop(0.65, 'rgba(255, 246, 252, 0.97)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0.99)');
       }
 
-      // Bagian tengah hijau muda lembut
       ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
-      ctx.fillStyle = "#c5e39b";
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(
+        -width * 0.95, -length * 0.28,
+        -width * 0.72, -length * 0.78,
+        0, -length
+      );
+      ctx.bezierCurveTo(
+        width * 0.72, -length * 0.78,
+        width * 0.95, -length * 0.28,
+        0, 0
+      );
+      ctx.fillStyle = grad;
       ctx.fill();
 
-      // Benang sari
-      for (let j = -2; j <= 2; j++) {
-        const ang = (j * 22 * Math.PI) / 180;
-        const len = 54;
-        const sx = Math.cos(ang) * len;
-        const sy = Math.sin(ang) * len;
+      // Garis tulang tengah kelopak & bintik halus khas lily
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.moveTo(0, -length * 0.08);
+      ctx.quadraticCurveTo(1.5, -length * 0.5, 0, -length * 0.9);
+      ctx.strokeStyle = tint === 'pink'
+        ? 'rgba(215, 110, 160, 0.38)'
+        : 'rgba(195, 175, 205, 0.35)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
 
-        ctx.strokeStyle = "#94bd5e";
-        ctx.lineWidth = 2.2;
+      // Bintik-bintik kecil di pangkal kelopak
+      ctx.fillStyle = tint === 'pink'
+        ? 'rgba(175, 65, 115, 0.45)'
+        : 'rgba(165, 115, 145, 0.38)';
+      for (let i = 0; i < 6; i++) {
+        const py = -length * (0.24 + i * 0.055);
+        const px = (i % 2 === 0 ? -1 : 1) * (width * 0.14);
+        ctx.beginPath();
+        ctx.arc(px, py, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // Menggambar satu kepala bunga lily utuh (6 kelopak + benang sari)
+    function drawLilyHead(x, y, scale, bloom, sway, tint) {
+      if (bloom <= 0.01) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(sway);
+      ctx.scale(scale * bloom, scale * bloom);
+
+      const petalLen = 78;
+      const petalWid = 24;
+
+      // 3 kelopak lapisan belakang
+      for (let i = 0; i < 3; i++) {
+        const baseAngle = ((i * 120 - 60) * Math.PI) / 180;
+        drawLilyPetal(petalLen * 0.96, petalWid * 0.94, baseAngle * bloom, tint, bloom);
+      }
+
+      // 3 kelopak lapisan depan
+      for (let i = 0; i < 3; i++) {
+        const baseAngle = ((i * 120) * Math.PI) / 180;
+        drawLilyPetal(petalLen, petalWid, baseAngle * bloom, tint, bloom);
+      }
+
+      // Benang sari bercahaya di tengah
+      const stamenAngles = [-0.42, -0.2, 0, 0.2, 0.42];
+      stamenAngles.forEach((ang, idx) => {
+        const len = 34 + (idx % 2) * 7;
+        const tipX = Math.sin(ang * bloom) * len;
+        const tipY = -Math.cos(ang * bloom) * len;
+
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(sx * 0.5, sy * 0.5 - 8, sx, sy);
+        ctx.quadraticCurveTo(tipX * 0.4, tipY * 0.6, tipX, tipY);
+        ctx.strokeStyle = 'rgba(225, 245, 185, 0.85)';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
 
         ctx.save();
-        ctx.translate(sx, sy);
+        ctx.translate(tipX, tipY);
         ctx.rotate(ang);
-        ctx.fillStyle = "#c97a2b";
+        ctx.shadowColor = 'rgba(255, 210, 95, 0.9)';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#ffd166';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 7, 3.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 3.6, 1.8, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    // Daun ramping melengkung pada tangkai
+    function drawLeaf(x, y, angle, size, grow) {
+      if (grow <= 0.01) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(grow, grow);
+
+      const grad = ctx.createLinearGradient(0, 0, size, -size * 0.4);
+      grad.addColorStop(0, 'rgba(38, 82, 62, 0.9)');
+      grad.addColorStop(0.6, 'rgba(68, 138, 102, 0.88)');
+      grad.addColorStop(1, 'rgba(130, 205, 160, 0.75)');
+
+      ctx.shadowColor = 'rgba(90, 195, 140, 0.22)';
+      ctx.shadowBlur = 12;
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(size * 0.45, -size * 0.38, size, -size * 0.12);
+      ctx.quadraticCurveTo(size * 0.48, size * 0.14, 0, 0);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function render(now) {
+      const elapsed = (now - startTime) / 1000;
+      ctx.clearRect(0, 0, w, h);
+
+      // Cahaya ambient lembut di belakang buket
+      const cx = w * 0.5;
+      const baseY = h * 0.82;
+      const scaleBase = Math.min(w, h) / 680;
+      const s = Math.max(0.68, Math.min(scaleBase, 1.25));
+
+      const aura = ctx.createRadialGradient(cx, h * 0.43, 10, cx, h * 0.43, 280 * s);
+      aura.addColorStop(0, 'rgba(255, 175, 215, 0.14)');
+      aura.addColorStop(0.55, 'rgba(155, 120, 220, 0.06)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, w, h);
+
+      // Konfigurasi 5 tangkai bunga lily yang membentuk rangkaian estetik
+      const stems = [
+        { dxTop: -125 * s, dyTop: -235 * s, ctrlX: -85 * s, delay: 0.15, scale: 0.82 * s, tint: 'pink',  phase: 0.0 },
+        { dxTop:  125 * s, dyTop: -230 * s, ctrlX:  85 * s, delay: 0.25, scale: 0.82 * s, tint: 'white', phase: 1.3 },
+        { dxTop:  -68 * s, dyTop: -305 * s, ctrlX: -48 * s, delay: 0.35, scale: 0.94 * s, tint: 'white', phase: 2.1 },
+        { dxTop:   72 * s, dyTop: -298 * s, ctrlX:  50 * s, delay: 0.45, scale: 0.92 * s, tint: 'pink',  phase: 0.7 },
+        { dxTop:    0 * s, dyTop: -355 * s, ctrlX:   8 * s, delay: 0.05, scale: 1.06 * s, tint: 'white', phase: 1.8 }
+      ];
+
+      stems.forEach((st) => {
+        const stemGrow = easeOutCubic((elapsed - st.delay) / 1.4);
+        const bloom = easeOutCubic((elapsed - (st.delay + 0.85)) / 1.3);
+        const sway = Math.sin(elapsed * 1.35 + st.phase) * 0.045;
+
+        const startX = cx;
+        const startY = baseY;
+        const endX = cx + st.dxTop + Math.sin(elapsed * 1.35 + st.phase) * 9 * s;
+        const endY = baseY + st.dyTop;
+        const cpX = cx + st.ctrlX;
+        const cpY = baseY + st.dyTop * 0.52;
+
+        // Gambar tangkai bertumbuh bertahap
+        if (stemGrow > 0.01) {
+          const steps = 36;
+          const maxStep = Math.floor(steps * stemGrow);
+
+          ctx.save();
+          ctx.beginPath();
+          for (let i = 0; i <= maxStep; i++) {
+            const t = i / steps;
+            const inv = 1 - t;
+            const px = inv * inv * startX + 2 * inv * t * cpX + t * t * endX;
+            const py = inv * inv * startY + 2 * inv * t * cpY + t * t * endY;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+
+          const stemGrad = ctx.createLinearGradient(startX, startY, endX, endY);
+          stemGrad.addColorStop(0, 'rgba(34, 72, 54, 0.25)');
+          stemGrad.addColorStop(0.35, 'rgba(58, 122, 88, 0.9)');
+          stemGrad.addColorStop(1, 'rgba(118, 188, 142, 0.95)');
+
+          ctx.strokeStyle = stemGrad;
+          ctx.lineWidth = 3.2 * s;
+          ctx.lineCap = 'round';
+          ctx.shadowColor = 'rgba(95, 195, 140, 0.25)';
+          ctx.shadowBlur = 8;
+          ctx.stroke();
+          ctx.restore();
+
+          // Daun di tengah tangkai
+          const lt = 0.55;
+          const linv = 1 - lt;
+          const lx = linv * linv * startX + 2 * linv * lt * cpX + lt * lt * endX;
+          const ly = linv * linv * startY + 2 * linv * lt * cpY + lt * lt * endY;
+          const leafGrow = easeOutCubic((stemGrow - 0.35) / 0.65);
+
+          drawLeaf(lx, ly, st.dxTop >= 0 ? -0.35 : -2.65, 58 * s, leafGrow);
+        }
+
+        // Gambar bunga lily di ujung tangkai
+        drawLilyHead(endX, endY, st.scale, bloom, sway, st.tint);
+      });
+
+      // Ikat cahaya lembut di titik temu tangkai
+      const tieGlow = easeOutCubic((elapsed - 0.6) / 1.0);
+      if (tieGlow > 0.01) {
+        ctx.save();
+        const ribbonGrad = ctx.createRadialGradient(cx, baseY - 45 * s, 2, cx, baseY - 45 * s, 32 * s);
+        ribbonGrad.addColorStop(0, `rgba(255, 215, 235, ${0.75 * tieGlow})`);
+        ribbonGrad.addColorStop(0.5, `rgba(235, 150, 195, ${0.28 * tieGlow})`);
+        ribbonGrad.addColorStop(1, 'rgba(235, 150, 195, 0)');
+        ctx.fillStyle = ribbonGrad;
+        ctx.beginPath();
+        ctx.arc(cx, baseY - 45 * s, 32 * s, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      ctx.restore();
-    }
+      // Partikel kunang-kunang
+      particles.forEach((p) => {
+        p.x += p.vx + Math.sin(elapsed + p.phase) * 0.15;
+        p.y += p.vy;
+        if (p.y < -10) {
+          p.y = h + 10;
+          p.x = Math.random() * w;
+        }
+        if (p.x < -10) p.x = w + 10;
+        if (p.x > w + 10) p.x = -10;
 
-    function drawWrapperAndTag(progress) {
-      if (progress <= 0) return;
-      const p = easeOutCubic(progress);
+        const alpha = 0.35 + 0.45 * Math.sin(elapsed * 2.2 + p.phase);
+        ctx.save();
+        ctx.fillStyle = `hsla(${p.hue}, 95%, 82%, ${alpha})`;
+        ctx.shadowColor = `hsla(${p.hue}, 95%, 75%, 0.8)`;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
 
-      ctx.save();
-      ctx.globalAlpha = p;
-      ctx.translate(0, (1 - p) * 24);
-
-      // Kertas kraft belakang
-      const backGrad = ctx.createLinearGradient(120, 350, 640, 680);
-      backGrad.addColorStop(0, "#cfa77a");
-      backGrad.addColorStop(1, "#a97e50");
-      ctx.fillStyle = backGrad;
-      ctx.beginPath();
-      ctx.moveTo(125, 365);
-      ctx.lineTo(635, 365);
-      ctx.lineTo(465, 690);
-      ctx.lineTo(295, 690);
-      ctx.closePath();
-      ctx.fill();
-
-      // Kertas kraft depan
-      const frontGrad = ctx.createLinearGradient(160, 410, 600, 705);
-      frontGrad.addColorStop(0, "#ebd0ac");
-      frontGrad.addColorStop(1, "#cfa372");
-      ctx.fillStyle = frontGrad;
-      ctx.beginPath();
-      ctx.moveTo(160, 410);
-      ctx.lineTo(600, 410);
-      ctx.lineTo(455, 705);
-      ctx.lineTo(305, 705);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "rgba(138, 99, 58, 0.45)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Lipatan kiri & kanan
-      ctx.fillStyle = "rgba(182, 138, 92, 0.35)";
-      ctx.beginPath();
-      ctx.moveTo(160, 410);
-      ctx.lineTo(278, 540);
-      ctx.lineTo(305, 705);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(600, 410);
-      ctx.lineTo(482, 540);
-      ctx.lineTo(455, 705);
-      ctx.closePath();
-      ctx.fill();
-
-      // Pita rami
-      ctx.fillStyle = "#b58758";
-      ctx.strokeStyle = "#7c5631";
-      ctx.lineWidth = 1.8;
-
-      ctx.beginPath();
-      ctx.moveTo(380, 658);
-      ctx.lineTo(295, 620);
-      ctx.lineTo(288, 678);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(380, 658);
-      ctx.lineTo(465, 620);
-      ctx.lineTo(472, 678);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Tali menggantung
-      ctx.strokeStyle = "#8c6239";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(376, 665);
-      ctx.quadraticCurveTo(352, 730, 338, 805);
-      ctx.moveTo(384, 665);
-      ctx.quadraticCurveTo(408, 725, 424, 800);
-      ctx.stroke();
-
-      // Simpul pita
-      ctx.fillStyle = "#9b6f44";
-      ctx.beginPath();
-      ctx.arc(380, 662, 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Kartu nama / tulisan "Kartala Artajun"
-      const boxW = 310;
-      const boxH = 74;
-      const boxX = 380 - boxW / 2;
-      const boxY = 505;
-      const r = 14;
-
-      ctx.fillStyle = "#fffdf9";
-      ctx.strokeStyle = "#c2a27a";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxW, boxH, r);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#4d2f17";
-      ctx.font = "italic 700 34px 'Cormorant Garamond', Georgia, serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(NAMA_TULISAN, 380, boxY + boxH / 2 + 2);
-
-      ctx.restore();
-    }
-
-    function render(timestamp) {
-      if (!startTime) startTime = timestamp;
-      const elapsed = (timestamp - startTime) / 1000;
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawBackgroundGlow();
-
-      // 1. Daun rimbun
-      const leaves = [
-        [170, 350, -145, 165, 42, "#466b38", "#6f9c5b", clamp01((elapsed - 0.1) / 0.7)],
-        [225, 265, -122, 175, 44, "#527a42", "#7dab68", clamp01((elapsed - 0.18) / 0.7)],
-        [300, 205, -102, 170, 42, "#5c874b", "#87b572", clamp01((elapsed - 0.25) / 0.7)],
-        [385, 190, -88, 165, 40, "#527a42", "#7dab68", clamp01((elapsed - 0.3) / 0.7)],
-        [475, 208, -72, 170, 42, "#5c874b", "#87b572", clamp01((elapsed - 0.25) / 0.7)],
-        [545, 270, -50, 175, 44, "#527a42", "#7dab68", clamp01((elapsed - 0.18) / 0.7)],
-        [595, 355, -26, 165, 42, "#466b38", "#6f9c5b", clamp01((elapsed - 0.1) / 0.7)],
-      ];
-      leaves.forEach(l => drawLeaf(...l));
-
-      // 2. Lily belakang (pink lembut & putih)
-      drawLily(265, 285, 0.82, -100, "#fbd0dc", "#f3a8be", "#d4859d", clamp01((elapsed - 0.45) / 0.8), elapsed);
-      drawLily(498, 280, 0.82, -80, "#fbd0dc", "#f3a8be", "#d4859d", clamp01((elapsed - 0.55) / 0.8), elapsed);
-      drawLily(382, 235, 0.86, -90, "#ffffff", "#f5efe6", "#cfc2ae", clamp01((elapsed - 0.65) / 0.8), elapsed);
-
-      // 3. Lily utama depan (putih bersih)
-      drawLily(268, 385, 1.0, -96, "#ffffff", "#f4ede2", "#c8baa6", clamp01((elapsed - 0.8) / 0.85), elapsed);
-      drawLily(495, 382, 0.98, -84, "#ffffff", "#f4ede2", "#c8baa6", clamp01((elapsed - 0.9) / 0.85), elapsed);
-      drawLily(382, 342, 1.08, -90, "#ffffff", "#f6f0e6", "#c8baa6", clamp01((elapsed - 1.0) / 0.85), elapsed);
-
-      // 4. Kertas pembungkus, pita & tulisan "Kartala Artajun"
-      drawWrapperAndTag(clamp01((elapsed - 0.35) / 0.8));
+      // Percikan sentuhan
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life -= 0.025;
+        if (b.life <= 0) {
+          bursts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 215, 238, ${b.life})`;
+        ctx.shadowColor = 'rgba(255, 175, 215, 0.9)';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r * b.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       requestAnimationFrame(render);
     }
@@ -364,4 +431,4 @@
     requestAnimationFrame(render);
   </script>
 </body>
-</html>
+</html> 
